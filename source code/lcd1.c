@@ -1,111 +1,179 @@
-//lcd.c                                                                                                                                                                                                                
+Program: lcd.c
+Controller: LPC2148 (ARM7)
+
+Purpose:
+To interface a 16x2 LCD with LPC2148 and
+perform LCD operations such as displaying
+characters, strings, integers, floating-point
+numbers and custom characters.
+********************************************/
+
+// Include required header files
 #include "types.h"
-#include <lpc21xx.h>
+#include <LPC21xx.h>
 #include "defines.h"
 #include "lcd_defines.h"
 #include "delay.h"
-#include "lcd.h"
+#include "LCD.h"
 
-// Function to write 8-bit data or command to LCD
-void WriteLcd(u8 dat)
+/*================ LCD Write Function ================*/
+
+/*
+Function: WriteLCD()
+
+Purpose:
+To send one byte of data or command to the LCD.
+
+Parameter:
+dat - 8-bit data or command to be sent to LCD.
+*/
+void WriteLCD(u8 dat )
 {
-    // Write any byte to D0-D7
-    //WRITEBYTE(IOPIN0,LCD_DATA,dat);
-
-    // Clear the previous data from LCD data pins
+    // Clear the previous data present on LCD data pins D0-D7
     IOCLR0=(0XFF << LCD_DATA);
 
-    // Send 8-bit data to LCD data pins
+    // Place the given byte on LCD data pins
+    // WRITEBYTE(IOPIN0,LCD_DATA,dat );
     IOSET0=((u32)dat<<LCD_DATA);
 
     // Select write operation
-    IOCLR0=1<<LCD_RW;
+    IOCLR0 =1<<LCD_RW;
 
-    // Provide high-to-low pulse on Enable pin
+    // Generate HIGH-to-LOW pulse on Enable pin
     IOSET0=1<<LCD_EN;
     delay_us(1);
     IOCLR0=1<<LCD_EN;
 
-    // Delay between bytes
+    // Provide delay between two LCD operations
     delay_ms(2);
 }
 
-// Function to send commands to LCD
-void CmdLcd(u8 cmd)
+/*================ LCD Command Function ================*/
+
+/*
+Function: CmdLCD()
+
+Purpose:
+To send a command instruction to the LCD.
+
+Parameter:
+cmd - Command instruction to be sent.
+*/
+void CmdLCD(u8 cmd)
 {
-    // Select command register
+    // Select LCD command register
     IOCLR0=1<<LCD_RS;
 
-    // Write command through LCD data pins
-    WriteLcd(cmd);
+    // Write the command to LCD
+    // WRITE CMDS VIA REG
+    WriteLCD(cmd);
 }
 
-// Function to display a single character on LCD
-void CharLcd(u8 asciival)
+/*================ LCD Character Function ================*/
+
+/*
+Function: charLCD()
+
+Purpose:
+To display a single character on the LCD.
+
+Parameter:
+asciiVal - ASCII value of the character to display.
+*/
+void charLCD(u8 asciiVal)
 {
-    // Select data register
+    // Select LCD data register
     IOSET0=1<<LCD_RS;
 
-    // Send ASCII value to LCD
-    WriteLcd(asciival);   
+    // Write the character to LCD
+    WriteLCD(asciiVal);
 }
 
-// Function to initialize LCD
-void InitLcd(void)
+/*================ LCD Initialization Function ================*/
+
+/*
+Function: InitLCD()
+
+Purpose:
+To configure LCD pins as output and initialize
+the LCD in 8-bit, 2-line mode.
+*/
+void InitLCD(void)
 {
-    // Configure GPIO pins connected to LCD as output
-    IODIR0|=((0XFF<<LCD_DATA)|(1<<LCD_RS)|(1<<LCD_RW)|(1<<LCD_EN));
+    // Configure LCD data pins, RS, RW and EN pins as output
+    IODIR0=((0xFF<<LCD_DATA)|(1<<LCD_RS)|(1<<LCD_RW)|(1<<LCD_EN));
 
     // Wait for LCD power-on initialization
     delay_ms(15);
 
-    // Initialize LCD in 8-bit mode
-    CmdLcd(0X30);
+    // Send initialization commands
+    CmdLCD(0x30);
     delay_ms(4);
     delay_us(100);
 
-    // Send initialization command again
-    CmdLcd(0X30);
+    CmdLCD(0x30);
     delay_us(100);
 
-    // Send initialization command for the third time
-    CmdLcd(0X30);
+    CmdLCD(0x30);
 
-    // Configure LCD for 8-bit mode and 2 lines
-    CmdLcd(MODE_8BIT_2LINE);
+    // Configure LCD in 8-bit, 2-line mode
+    CmdLCD(MODE_8BIT_2LINE);
 
-    // Turn ON display with cursor blinking
-    CmdLcd(DSP_ON_CUR_BLK);
+    // Turn ON display, cursor and blinking
+    CmdLCD(DSP_ON_CUR_BLK);
 
-    // Clear LCD display
-    CmdLcd(CLEAR_LCD);
+    // Clear the LCD display
+    CmdLCD(CLEAR_LCD);
 
-    // Shift cursor towards right
-    CmdLcd(SHIFT_CUR_RIGHT);
+    // Shift cursor position to the right
+    CmdLCD(SHIFT_CUR_RIGHT);
 }
 
-// Function to display a string on LCD
-void StrLcd(s8 *s)
+/*================ LCD String Display Function ================*/
+
+/*
+Function: StrLCD()
+
+Purpose:
+To display a string on the LCD.
+
+Parameter:
+s - Pointer to the string to be displayed.
+*/
+void StrLCD(s8 *s)
 {
-    // Display characters until null character is encountered
+    // Display each character until null character is reached
     while(*s)
-        CharLcd(*s++);
+        charLCD(*s++);
 }
 
-// Function to display an unsigned 32-bit integer on LCD
-void U32Lcd(u32 n)
+/*================ Unsigned Integer Display Function ================*/
+
+/*
+Function: U32LCD()
+
+Purpose:
+To display an unsigned integer on the LCD.
+
+Parameter:
+n - Unsigned integer value to be displayed.
+*/
+void U32LCD(u32 n)
 {
+    // Array to store individual digits
     u8 a[10];
+
+    // Variable used as array index
     s32 i=0;
 
     // Check whether the number is zero
     if(n==0)
     {
-        CharLcd('0');
+        charLCD('0');
     }
     else
     {
-        // Extract individual digits and store them in reverse order
+        // Extract digits one by one in reverse order
         while(n>0)
         {
             a[i]=(n%10)+48;
@@ -113,82 +181,114 @@ void U32Lcd(u32 n)
             i++;
         }
 
-        // Display digits in the correct order
+        // Display digits in correct order
         for(--i;i>=0;i--)
         {
-            CharLcd(a[i]);
+            charLCD(a[i]);
         }
     }
 }
 
-// Function to display a signed 32-bit integer on LCD
-void S32Lcd(s32 sn)
+/*================ Signed Integer Display Function ================*/
+
+/*
+Function: S32LCD()
+
+Purpose:
+To display a signed integer on the LCD.
+
+Parameter:
+sn - Signed integer value to be displayed.
+*/
+void S32LCD(s32 sn)
 {
     // Check whether the number is negative
     if(sn<0)
     {
-        // Display negative sign
-        CharLcd('-');
+        // Display minus sign
+        charLCD('-');
 
-        // Convert negative number into positive
+        // Convert negative value into positive value
         sn=-sn;
     }
 
-    // Display the number
-    U32Lcd(sn);
+    // Display the integer value
+    U32LCD(sn);
 }
 
-// Function to display a floating-point number on LCD
-void F32Lcd(f32 fN,u8 ndp)
+/*================ Floating Point Display Function ================*/
+
+/*
+Function: F32LCD()
+
+Purpose:
+To display a floating-point number on the LCD.
+
+Parameters:
+fN  - Floating-point number to be displayed.
+nDP - Number of digits to display after decimal point.
+*/
+void F32LCD(f32 fN,u8 nDP)
 {
     u32 n,i;
 
-    // Check whether the number is negative
+    // Check whether the floating-point number is negative
     if(fN<0.0)
     {
-        // Display negative sign
-        CharLcd('-');
+        // Display minus sign
+        charLCD('-');
 
-        // Convert negative number into positive
+        // Convert negative value into positive value
         fN=-fN;
     }
 
-    // Extract and display integer part
+    // Extract and display the integer part
     n=fN;
-    U32Lcd(n);
+    U32LCD(n);
 
     // Display decimal point
-    CharLcd('.');
+    charLCD('.');
 
-    // Extract and display decimal digits
-    for(i=0;i<ndp;i++)
+    // Extract and display digits after decimal point
+    for(i=0;i<nDP;i++)
     {
         fN=(fN-n)*10;
         n=fN;
-        CharLcd(n+48);
+        charLCD(n+48);
     }
 }
 
-// Function to create custom characters in CGRAM
-void BuildCGRAM(u8 *p,u8 nBytes)
+/*================ Custom Character Function ================*/
+
+/*
+Function: BuildCGRAM()
+
+Purpose:
+To store custom character pattern data in LCD CGRAM.
+
+Parameters:
+p      - Pointer to custom character pattern.
+nbytes - Number of bytes in the character pattern.
+*/
+void BuildCGRAM(u8 *p,u8 nbytes)
 {
     u32 i;
 
-    // Go to CGRAM starting address
-    CmdLcd(GOTO_CGRAM_START);
+    // Set LCD address to the beginning of CGRAM
+    CmdLCD(GOTO_CGRAM_START);
 
-    // Select data register
+    // Select LCD data register
     IOSET0=1<<LCD_RS;
 
     // Select write operation
     IOCLR0=1<<LCD_RW;
 
-    // Write custom character data to CGRAM
-    for(i=0;i<nBytes;i++)
+    // Write custom character pattern bytes into CGRAM
+    for(i=0;i<nbytes;i++)
     {
-        WriteLcd(p[i]);
+        WriteLCD(p[i]);
     }
 
-    // Go back to DDRAM/display
-    CmdLcd(GOTO_LINE1_POS0);
+    // Return to DDRAM and set cursor to first position of line 1
+    CmdLCD(GOTO_LINE1_POS0);
 }
